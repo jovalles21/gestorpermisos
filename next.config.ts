@@ -1,9 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Toda la app es privada y dinámica (sesión + datos en vivo): sin prerender ni caché de componentes.
   turbopack: {
     rules: {
       "*.css": {
