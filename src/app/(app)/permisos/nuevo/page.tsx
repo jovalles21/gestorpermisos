@@ -16,7 +16,12 @@ export default async function NuevoPermiso() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Nuevo permiso</h1>
+      <div>
+        <Link href="/" className="enlace text-sm">
+          ← Volver a permisos
+        </Link>
+        <h1 className="titulo-pagina mt-1">Nuevo permiso</h1>
+      </div>
       <section className="tarjeta">
         {faltantes.length > 0 ? (
           <div className="space-y-2">
