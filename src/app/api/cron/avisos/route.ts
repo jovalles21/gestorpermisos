@@ -19,8 +19,13 @@ function autorizado(request: Request): boolean {
 export async function GET(request: Request) {
   if (!autorizado(request)) return Response.json({ error: "No autorizado" }, { status: 401 });
 
-  const para = process.env.AVISO_EMAIL || correosPermitidos()[0];
-  if (!para) return Response.json({ error: "Falta AVISO_EMAIL" }, { status: 500 });
+  // AVISO_EMAIL admite varios correos separados por coma; vacío: el primero de ALLOWED_EMAILS.
+  const configurados = (process.env.AVISO_EMAIL ?? "")
+    .split(",")
+    .map((c) => c.trim())
+    .filter(Boolean);
+  const para = configurados.length > 0 ? configurados : correosPermitidos().slice(0, 1);
+  if (para.length === 0) return Response.json({ error: "Falta AVISO_EMAIL" }, { status: 500 });
 
   const hoyStr = hoy();
   const pendientes = clasificarAvisos(await listarPermisos(), hoyStr);

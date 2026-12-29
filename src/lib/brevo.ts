@@ -1,4 +1,4 @@
-type Correo = { para: string; subject: string; html: string; text: string };
+type Correo = { para: string[]; subject: string; html: string; text: string };
 
 /** Envía un correo transaccional con la API de Brevo. Lanza error si Brevo no lo acepta. */
 export async function enviarCorreo({ para, subject, html, text }: Correo): Promise<void> {
@@ -11,7 +11,7 @@ export async function enviarCorreo({ para, subject, html, text }: Correo): Promi
     headers: { "api-key": apiKey, "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({
       sender: { email: remitente, name: "Gestor de permisos" },
-      to: [{ email: para }],
+      to: para.map((email) => ({ email })),
       subject,
       htmlContent: html,
       textContent: text,
