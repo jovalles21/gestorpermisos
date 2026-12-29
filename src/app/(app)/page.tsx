@@ -1,14 +1,9 @@
 import Link from "next/link";
+import { ESTADOS, ESTILO_ESTADO, EtiquetaEstado } from "@/components/EtiquetaEstado";
 import { idDe } from "@/lib/campos";
 import { listarClientes, listarInstituciones, listarPermisos, listarTipos } from "@/lib/consultas";
-import { type Estado, estadoPermiso, formatearFecha, hoy, textoRestante } from "@/lib/fechas";
+import { estadoPermiso, formatearFecha, hoy, textoRestante } from "@/lib/fechas";
 import { requireUser } from "@/lib/session";
-
-const ESTILO: Record<Estado, { texto: string; clase: string }> = {
-  vencido: { texto: "Vencido", clase: "bg-red-100 text-red-800" },
-  por_vencer: { texto: "Por vencer", clase: "bg-amber-100 text-amber-900" },
-  vigente: { texto: "Vigente", clase: "bg-emerald-100 text-emerald-800" },
-};
 
 type Busqueda = Promise<Record<string, string | string[] | undefined>>;
 
@@ -16,6 +11,7 @@ export default async function Tablero({ searchParams }: { searchParams: Busqueda
   await requireUser();
   const sp = await searchParams;
   const filtros = { clienteId: idDe(sp.cliente), institucionId: idDe(sp.institucion), tipoPermisoId: idDe(sp.tipo) };
+  const estadoFiltro = ESTADOS.find((e) => e === sp.estado);
   const [permisos, clientes, instituciones, tipos] = await Promise.all([
     listarPermisos(filtros),
     listarClientes(),
@@ -23,37 +19,64 @@ export default async function Tablero({ searchParams }: { searchParams: Busqueda
     listarTipos(),
   ]);
   const hoyStr = hoy();
-  const filas = permisos.map((p) => ({ ...p, estado: estadoPermiso(p.fechaVencimiento, p.diasAviso, hoyStr) }));
-  const cuenta = (e: Estado) => filas.filter((f) => f.estado === e).length;
-  const hayFiltro = Object.values(filtros).some(Boolean);
+  const todas = permisos.map((p) => ({ ...p, estado: estadoPermiso(p.fechaVencimiento, p.diasAviso, hoyStr) }));
+  const filas = estadoFiltro ? todas.filter((f) => f.estado === estadoFiltro) : todas;
+  const hayFiltro = Object.values(filtros).some(Boolean) || Boolean(estadoFiltro);
+
+  // Conserva los filtros de catálogo al alternar el filtro por estado.
+  const urlEstado = (estado?: string) => {
+    const q = new URLSearchParams();
+    if (filtros.clienteId) q.set("cliente", String(filtros.clienteId));
+    if (filtros.institucionId) q.set("institucion", String(filtros.institucionId));
+    if (filtros.tipoPermisoId) q.set("tipo", String(filtros.tipoPermisoId));
+    if (estado) q.set("estado", estado);
+    const texto = q.toString();
+    return texto ? `/?${texto}` : "/";
+  };
 
   const selectores = [
     { nombre: "cliente", etiqueta: "Cliente", opciones: clientes, actual: filtros.clienteId },
     { nombre: "institucion", etiqueta: "Institución", opciones: instituciones, actual: filtros.institucionId },
-    { nombre: "tipo", etiqueta: "Tipo", opciones: tipos, actual: filtros.tipoPermisoId },
+    { nombre: "tipo", etiqueta: "Tipo de permiso", opciones: tipos, actual: filtros.tipoPermisoId },
   ];
 
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Permisos</h1>
+        <div>
+          <h1 className="titulo-pagina">Permisos</h1>
+          <p className="secundario mt-1">Hoy es {formatearFecha(hoyStr)}. Ordenados por fecha de vencimiento.</p>
+        </div>
         <Link href="/permisos/nuevo" className="boton">
-          Nuevo permiso
+          <span aria-hidden>+</span> Nuevo permiso
         </Link>
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
-        {(["vencido", "por_vencer", "vigente"] as const).map((e) => (
-          <div key={e} className="tarjeta p-4">
-            <p className="text-3xl font-semibold">{cuenta(e)}</p>
-            <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-medium ${ESTILO[e].clase}`}>
-              {ESTILO[e].texto}
-            </span>
-          </div>
-        ))}
+      <div className="grid gap-3 sm:grid-cols-3">
+        {ESTADOS.map((e) => {
+          const estilo = ESTILO_ESTADO[e];
+          const activo = estadoFiltro === e;
+          return (
+            <Link
+              key={e}
+              href={urlEstado(activo ? undefined : e)}
+              aria-current={activo ? "true" : undefined}
+              className={`tarjeta flex items-center justify-between gap-3 border-l-4 py-4 transition hover:shadow-md sm:block ${estilo.borde} ${
+                activo ? "ring-2 ring-blue-700" : ""
+              }`}
+            >
+              <p className="text-sm font-semibold text-slate-700">{estilo.plural}</p>
+              <p className={`text-3xl font-semibold tabular-nums sm:mt-1 sm:text-4xl ${estilo.numero}`}>
+                {todas.filter((f) => f.estado === e).length}
+              </p>
+              <p className="secundario hidden sm:block">{activo ? "Mostrando solo estos" : "Ver solo estos"}</p>
+            </Link>
+          );
+        })}
       </div>
 
-      <form method="get" className="tarjeta grid items-end gap-3 sm:grid-cols-4">
+      <form method="get" className="tarjeta grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {estadoFiltro ? <input type="hidden" name="estado" value={estadoFiltro} /> : null}
         {selectores.map((s) => (
           <div key={s.nombre}>
             <label htmlFor={`filtro-${s.nombre}`} className="etiqueta">
@@ -75,54 +98,96 @@ export default async function Tablero({ searchParams }: { searchParams: Busqueda
           </button>
           {hayFiltro ? (
             <Link href="/" className="boton-secundario">
-              Limpiar
+              Quitar filtros
             </Link>
           ) : null}
         </div>
       </form>
 
-      <div className="tarjeta overflow-x-auto p-0">
+      <section className="tarjeta overflow-hidden p-0 sm:p-0" aria-label="Lista de permisos">
         {filas.length === 0 ? (
-          <p className="p-5 text-slate-600">
-            {hayFiltro ? "Ningún permiso coincide con el filtro." : "Aún no hay permisos registrados."}
-          </p>
+          <div className="vacio">
+            <p className="text-lg font-semibold text-slate-800">
+              {hayFiltro ? "Ningún permiso coincide con los filtros" : "Aún no hay permisos registrados"}
+            </p>
+            <p className="mt-1">
+              {hayFiltro ? "Prueba quitando algún filtro." : "Registra el primero para empezar a recibir avisos."}
+            </p>
+            <div className="mt-4">
+              {hayFiltro ? (
+                <Link href="/" className="boton-secundario">
+                  Quitar filtros
+                </Link>
+              ) : (
+                <Link href="/permisos/nuevo" className="boton">
+                  Nuevo permiso
+                </Link>
+              )}
+            </div>
+          </div>
         ) : (
-          <table className="tabla">
-            <thead>
-              <tr>
-                <th>Cliente</th>
-                <th>Permiso</th>
-                <th>Institución</th>
-                <th>Vence</th>
-                <th>Estado</th>
-              </tr>
-            </thead>
-            <tbody>
+          <>
+            {/* Móvil: tarjetas apiladas */}
+            <ul className="divide-y divide-slate-200 md:hidden">
               {filas.map((p) => (
-                <tr key={p.id}>
-                  <td>{p.cliente}</td>
-                  <td>
-                    <Link href={`/permisos/${p.id}`} className="enlace">
-                      {p.tipo}
-                    </Link>
-                    {p.numero ? <div className="text-slate-500">N° {p.numero}</div> : null}
-                  </td>
-                  <td>{p.institucion}</td>
-                  <td className="whitespace-nowrap">
-                    {formatearFecha(p.fechaVencimiento)}
-                    <div className="text-slate-500">{textoRestante(p.fechaVencimiento, hoyStr)}</div>
-                  </td>
-                  <td>
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${ESTILO[p.estado].clase}`}>
-                      {ESTILO[p.estado].texto}
-                    </span>
-                  </td>
-                </tr>
+                <li key={p.id}>
+                  <Link
+                    href={`/permisos/${p.id}`}
+                    className={`block border-l-4 px-4 py-4 hover:bg-slate-50 ${ESTILO_ESTADO[p.estado].borde}`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="font-semibold text-slate-900">{p.tipo}</p>
+                      <EtiquetaEstado estado={p.estado} />
+                    </div>
+                    <p className="mt-1 text-slate-800">{p.cliente}</p>
+                    <p className="secundario">
+                      {p.institucion}
+                      {p.numero ? ` · N° ${p.numero}` : ""}
+                    </p>
+                    <p className="mt-2 text-sm font-medium text-slate-800">
+                      Vence el {formatearFecha(p.fechaVencimiento)} · {textoRestante(p.fechaVencimiento, hoyStr)}
+                    </p>
+                  </Link>
+                </li>
               ))}
-            </tbody>
-          </table>
+            </ul>
+
+            {/* Escritorio: tabla */}
+            <table className="tabla hidden md:table">
+              <thead>
+                <tr>
+                  <th scope="col">Permiso</th>
+                  <th scope="col">Cliente</th>
+                  <th scope="col">Institución</th>
+                  <th scope="col">Vence</th>
+                  <th scope="col">Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filas.map((p) => (
+                  <tr key={p.id}>
+                    <td className={`border-l-4 ${ESTILO_ESTADO[p.estado].borde}`}>
+                      <Link href={`/permisos/${p.id}`} className="enlace">
+                        {p.tipo}
+                      </Link>
+                      {p.numero ? <div className="secundario">N° {p.numero}</div> : null}
+                    </td>
+                    <td>{p.cliente}</td>
+                    <td>{p.institucion}</td>
+                    <td className="whitespace-nowrap">
+                      <span className="font-medium tabular-nums">{formatearFecha(p.fechaVencimiento)}</span>
+                      <div className="secundario">{textoRestante(p.fechaVencimiento, hoyStr)}</div>
+                    </td>
+                    <td>
+                      <EtiquetaEstado estado={p.estado} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
         )}
-      </div>
+      </section>
     </>
   );
 }

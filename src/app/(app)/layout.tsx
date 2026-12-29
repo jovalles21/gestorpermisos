@@ -1,28 +1,26 @@
-import Link from "next/link";
 import { signOut } from "@/auth";
+import Link from "next/link";
+import { Marca } from "@/components/Marca";
+import { Navegacion } from "@/components/Navegacion";
 import { requireUser } from "@/lib/session";
-
-const ENLACES = [
-  { href: "/", texto: "Permisos" },
-  { href: "/clientes", texto: "Clientes" },
-  { href: "/instituciones", texto: "Instituciones" },
-  { href: "/tipos", texto: "Tipos de permiso" },
-];
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const usuario = await requireUser();
   return (
     <>
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <span className="text-lg font-semibold">Gestor de permisos</span>
-          <nav className="flex flex-wrap gap-x-4 gap-y-1">
-            {ENLACES.map((e) => (
-              <Link key={e.href} href={e.href} className="enlace">
-                {e.texto}
-              </Link>
-            ))}
-          </nav>
+      <a
+        href="#contenido"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-20 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2"
+      >
+        Saltar al contenido
+      </a>
+      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
+          <Link href="/" className="flex items-center gap-2.5 text-lg font-semibold tracking-tight text-slate-900">
+            <Marca />
+            Gestor de permisos
+          </Link>
+          <Navegacion />
           <form
             className="ml-auto flex items-center gap-3"
             action={async () => {
@@ -30,14 +28,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               await signOut({ redirectTo: "/login" });
             }}
           >
-            <span className="hidden text-sm text-slate-500 sm:inline">{usuario.correo}</span>
-            <button type="submit" className="boton-secundario px-3 py-1.5 text-sm">
-              Salir
+            <span className="secundario hidden lg:inline">{usuario.correo}</span>
+            <button type="submit" className="boton-secundario min-h-10 px-3 py-1.5 text-sm">
+              Cerrar sesión
             </button>
           </form>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">{children}</main>
+      <main id="contenido" className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:py-8">
+        {children}
+      </main>
     </>
   );
 }

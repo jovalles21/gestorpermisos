@@ -2,12 +2,13 @@ import { desc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BotonEliminar } from "@/components/BotonEliminar";
+import { EtiquetaEstado } from "@/components/EtiquetaEstado";
 import { Formulario } from "@/components/Formulario";
 import { getDb } from "@/db";
 import { permisos, renovaciones } from "@/db/schema";
 import { camposPermiso, idDe } from "@/lib/campos";
 import { listarClientes, listarInstituciones, listarTipos } from "@/lib/consultas";
-import { formatearFecha, hoy, textoRestante } from "@/lib/fechas";
+import { estadoPermiso, formatearFecha, hoy, textoRestante } from "@/lib/fechas";
 import { requireUser } from "@/lib/session";
 import { eliminarPermiso, guardarPermiso, renovarPermiso } from "../actions";
 
@@ -26,20 +27,31 @@ export default async function DetallePermiso({ params }: { params: Promise<{ id:
   ]);
   if (!permiso) notFound();
 
+  const hoyStr = hoy();
+  const nombre = (lista: { id: number; nombre: string }[], buscado: number) =>
+    lista.find((x) => x.id === buscado)?.nombre ?? "—";
+
   return (
     <>
       <div>
         <Link href="/" className="enlace text-sm">
           ← Volver a permisos
         </Link>
-        <h1 className="mt-1 text-2xl font-semibold">Permiso</h1>
-        <p className="text-slate-600">
-          Vence el {formatearFecha(permiso.fechaVencimiento)} · {textoRestante(permiso.fechaVencimiento, hoy())}
+        <div className="mt-1 flex flex-wrap items-center gap-3">
+          <h1 className="titulo-pagina">{nombre(tipos, permiso.tipoPermisoId)}</h1>
+          <EtiquetaEstado estado={estadoPermiso(permiso.fechaVencimiento, permiso.diasAviso, hoyStr)} />
+        </div>
+        <p className="mt-1 text-slate-700">
+          {nombre(clientes, permiso.clienteId)} · {nombre(instituciones, permiso.institucionId)}
+          {permiso.numero ? ` · N° ${permiso.numero}` : ""}
+        </p>
+        <p className="mt-1 font-medium text-slate-900">
+          Vence el {formatearFecha(permiso.fechaVencimiento)} · {textoRestante(permiso.fechaVencimiento, hoyStr)}
         </p>
       </div>
 
       <section className="tarjeta">
-        <h2 className="mb-4 text-lg font-semibold">Datos</h2>
+        <h2 className="titulo-seccion mb-4">Datos del permiso</h2>
         <Formulario
           accion={guardarPermiso}
           campos={camposPermiso(clientes, instituciones, tipos)}
@@ -59,8 +71,8 @@ export default async function DetallePermiso({ params }: { params: Promise<{ id:
       </section>
 
       <section className="tarjeta">
-        <h2 className="text-lg font-semibold">Renovar</h2>
-        <p className="mb-4 text-sm text-slate-600">
+        <h2 className="titulo-seccion">Renovar</h2>
+        <p className="secundario mb-4">
           Guarda las fechas actuales en el historial y programa de nuevo los avisos.
         </p>
         <Formulario
@@ -76,7 +88,7 @@ export default async function DetallePermiso({ params }: { params: Promise<{ id:
       </section>
 
       <section className="tarjeta overflow-x-auto">
-        <h2 className="mb-3 text-lg font-semibold">Historial de renovaciones</h2>
+        <h2 className="titulo-seccion mb-3">Historial de renovaciones</h2>
         {historial.length === 0 ? (
           <p className="text-slate-600">Este permiso no se ha renovado.</p>
         ) : (
@@ -103,8 +115,9 @@ export default async function DetallePermiso({ params }: { params: Promise<{ id:
         )}
       </section>
 
-      <section className="tarjeta">
-        <h2 className="mb-3 text-lg font-semibold">Eliminar</h2>
+      <section className="tarjeta border-red-200">
+        <h2 className="titulo-seccion">Eliminar permiso</h2>
+        <p className="secundario mb-3">Borra el permiso y su historial. No se puede deshacer.</p>
         <BotonEliminar
           accion={eliminarPermiso}
           id={permiso.id}

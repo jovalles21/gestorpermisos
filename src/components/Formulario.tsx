@@ -29,18 +29,32 @@ export function Formulario({ accion, campos, inicial, ocultos, textoBoton, cance
   const valor = (nombre: string) => estado.valores?.[nombre] ?? inicial?.[nombre] ?? "";
 
   return (
-    <form action={enviar} className="grid gap-4 sm:grid-cols-2">
+    <form action={enviar} className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
       {Object.entries(ocultos ?? {}).map(([nombre, v]) => (
         <input key={nombre} type="hidden" name={nombre} value={v} />
       ))}
       {campos.map((c) => {
         const id = `campo-${c.nombre}`;
-        const comunes = { id, name: c.nombre, required: c.requerido, defaultValue: valor(c.nombre), className: "campo" };
+        const comunes = {
+          id,
+          name: c.nombre,
+          required: c.requerido,
+          defaultValue: valor(c.nombre),
+          className: "campo",
+          "aria-describedby": c.ayuda ? `${id}-ayuda` : undefined,
+        };
         return (
           <div key={c.nombre} className={c.tipo === "area" ? "sm:col-span-2" : undefined}>
             <label htmlFor={id} className="etiqueta">
               {c.etiqueta}
-              {c.requerido ? " *" : ""}
+              {c.requerido ? (
+                <span className="text-red-700" aria-hidden>
+                  {" "}
+                  *
+                </span>
+              ) : (
+                <span className="font-normal text-slate-600"> (opcional)</span>
+              )}
             </label>
             {c.tipo === "area" ? (
               <textarea {...comunes} rows={3} />
@@ -61,7 +75,11 @@ export function Formulario({ accion, campos, inicial, ocultos, textoBoton, cance
                 max={c.max}
               />
             )}
-            {c.ayuda ? <p className="mt-1 text-sm text-slate-500">{c.ayuda}</p> : null}
+            {c.ayuda ? (
+              <p id={`${id}-ayuda`} className="secundario mt-1">
+                {c.ayuda}
+              </p>
+            ) : null}
           </div>
         );
       })}
@@ -70,7 +88,7 @@ export function Formulario({ accion, campos, inicial, ocultos, textoBoton, cance
           {estado.error}
         </p>
       ) : null}
-      <div className="flex items-center gap-3 sm:col-span-2">
+      <div className="flex flex-wrap items-center gap-3 pt-1 sm:col-span-2">
         <button type="submit" className="boton" disabled={pendiente}>
           {pendiente ? "Guardando…" : textoBoton}
         </button>

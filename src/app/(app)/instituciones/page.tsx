@@ -26,10 +26,10 @@ export default async function Instituciones({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Instituciones</h1>
+      <h1 className="titulo-pagina">Instituciones</h1>
 
       <section className="tarjeta">
-        <h2 className="mb-4 text-lg font-semibold">{enEdicion ? "Editar institución" : "Nueva institución"}</h2>
+        <h2 className="titulo-seccion mb-4">{enEdicion ? "Editar institución" : "Nueva institución"}</h2>
         <Formulario
           key={enEdicion?.id ?? "nuevo"}
           accion={guardarInstitucion}
@@ -41,17 +41,19 @@ export default async function Instituciones({ searchParams }: { searchParams: Pr
         />
       </section>
 
-      <section className="tarjeta overflow-x-auto p-0">
+      <section className="tarjeta overflow-x-auto p-0 sm:p-0">
         {lista.length === 0 ? (
-          <p className="p-5 text-slate-600">Aún no hay instituciones.</p>
+          <p className="vacio">Aún no hay instituciones. Agrega el primero con el formulario de arriba.</p>
         ) : (
           <table className="tabla">
             <thead>
               <tr>
-                <th>Nombre</th>
-                <th>Nivel</th>
-                <th>Notas</th>
-                <th></th>
+                <th scope="col">Nombre</th>
+                <th scope="col">Nivel</th>
+                <th scope="col">Notas</th>
+                <th scope="col">
+                  <span className="sr-only">Acciones</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -60,8 +62,8 @@ export default async function Instituciones({ searchParams }: { searchParams: Pr
                   <td>{x.nombre}</td>
                   <td>{NOMBRE_NIVEL[x.nivel] ?? x.nivel}</td>
                   <td>{x.notas ?? "—"}</td>
-                  <td className="whitespace-nowrap text-right">
-                    <Link href={`/instituciones?editar=${x.id}`} className="enlace mr-3">
+                  <td className="text-right whitespace-nowrap">
+                    <Link href={`/instituciones?editar=${x.id}`} className="enlace mr-4 inline-flex min-h-10 items-center">
                       Editar
                     </Link>
                     <BotonEliminar accion={eliminarInstitucion} id={x.id} confirmacion={`¿Eliminar la institución "${x.nombre}"?`} />
